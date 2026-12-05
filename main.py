@@ -1,19 +1,18 @@
 import os
+import re
+from typing import Literal
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from openai import OpenAI
 
-# 1. Загружаем ключи из скрытого файла .env
+# 1. Загружаем ключи из .env
 load_dotenv()
-YANDEX_FOLDER_ID = os.getenv("YANDEX_FOLDER_ID")
 YANDEX_API_KEY = os.getenv("YANDEX_API_KEY")
+YANDEX_FOLDER_ID = os.getenv("YANDEX_FOLDER_ID")
 
 # 2. Создаем приложение FastAPI
-app = FastAPI(
-    title="Ассистент логиста e-commerce",
-    description="Прототип API для разбора заказов, нормализации адресов и подготовки JSON для ТК и учетной таблицы"
-)
+app = FastAPI(title="AI-ассистент логиста")
 
 # 3. Подключаемся к YandexGPT через OpenAI-совместимый API
 client = OpenAI(
@@ -22,92 +21,129 @@ client = OpenAI(
     default_headers={"OpenAI-Project": YANDEX_FOLDER_ID}
 )
 
-# 4. Эталонный JSON-контейнер с нормализованным адресом
+# 4. Эталонная JSON-схема (Итерация 2: жесткий Literal для intent и строгие правила)
 class OrderData(BaseModel):
+    intent: Literal["calculate", "create_order", "status", "pause"] = Field(
+        description="Строго одно из 4 значений: 'calculate' (посчитать/цена), 'create_order' (оформить/занести/сделать доставку), 'status' (где груз/статус) или 'pause' (подожди/уточню)"
+    )
     order_number: str = Field(
         description="Номер заказа маркетплейса или пустая строка '', если заказ прямой без номера"
     )
-    legal_form: str = Field(
-        description="Правовая форма заказчика/получателя: 'Физ.лицо', 'ИП' или 'ООО'"
+    legal_form: Literal["Физ.лицо", "ИП", "ООО", ""] = Field(
+        description="Правовая форма получателя: строго 'Физ.лицо', 'ИП', 'ООО' или ''"
     )
     company_name: str = Field(
-        description="Название компании без правовой формы (например, 'ФОРТИС' для ООО, 'ПЕТРОВ ПЕТР ПЕТРОВИЧ' для ИП) или пустая строка '', если Физ.лицо"
+        description="ТОЛЬКО название юрлица без слов ООО/ИП (например, 'ВЕКТОР' для ООО ВЕКТОР, 'Волков' для ИП Волков). НИКОГДА не записывай сюда модель двери!"
     )
     inn: str = Field(
-        description="ИНН организации или ИП (10 или 12 цифр) или пустая строка '', если физлицо / не указан"
+        description="ИНН организации или ИП (10 или 12 цифр) или пустая строка '', если не указан"
     )
     last_name: str = Field(
-        description="Фамилия контактного лица для приемки груза (с заглавной буквы) или пустая строка '', если не указано"
+        description="Фамилия контактного лица на приемке (с заглавной буквы). Если ИП и контакт не назван — возьми фамилию из ИП (например, 'Волков' для ИП Волков)"
     )
     first_name: str = Field(
-        description="Имя контактного лица для приемки груза (с заглавной буквы) или пустая строка '', если не указано"
+        description="Имя контактного лица на приемке (с заглавной буквы) или пустая строка '', если не указано"
     )
     middle_name: str = Field(
-        description="Отчество контактного лица для приемки груза (с заглавной буквы) или пустая строка '', если нет / не указано"
+        description="Отчество контактного лица (с заглавной буквы) или пустая строка '', если не указано"
     )
     phone: str = Field(
-        description="Телефон контактного лица строго 11 цифр начиная с 8 без плюса и пробелов (например, 89271234567) или пустая строка '', если не указан"
+        description="Телефон контактного лица строго 11 цифр начиная с 8 без плюса и скобок (например, 89271234567) или ''"
     )
     door_model: str = Field(
-        description="Нормализованное название двери и коробки (например, BULDOORS TERMO Premium 1 (960 2050 L))"
+        description="Чистое название модели двери без размеров, открывания и слова 'дверь' (например, 'Снегирь 45', 'Профессор', 'Супер Омега', 'квартирка') или ''"
     )
-    article_1c: str = Field(
-        description="Номер 1С (например, DvK00004962) или пустая строка '', если не указан"
+    quantity: int = Field(
+        description="Количество дверей в заказе (целое число, по умолчанию 1, или 0 если это статус/пауза). НЕ путать с ценой!"
     )
     region: str = Field(
-        description="Нормализованный регион РФ (например, 'Республика Коми', 'Саратовская обл.') или пустая строка '', если невозможно определить"
+        description="Субъект РФ (область, республика, край — например, 'Республика Коми' для Воркуты, 'Самарская область' для Самары). НЕ пиши сюда название города! Если регион спорный — оставь ''"
     )
     city: str = Field(
-        description="Нормализованный населенный пункт с типом (например, 'г. Воркута', 'г. Саратов', 'пгт. Светлый')"
+        description="Нормализованный населенный пункт с типом (например, 'г. Воркута', 'г. Саратов', 'п. Пробуждение')"
     )
     street: str = Field(
-        description="Нормализованные улица, проспект или название СНТ клиента (например, 'ул. Московская' или 'СНТ Вишенка'). Сохраняй ВСЕГДА, даже при доставке до терминала ТК"
+        description="ТОЛЬКО улица, проспект, шоссе или СНТ (например, 'СНТ Вишенка', 'ул. Попова', 'Дзержинское шоссе'). НИКОГДА не пиши сюда модель двери!"
     )
     house: str = Field(
-        description="Номер дома, корпуса, строения или участка (например, 'д. 15', 'д. 10, корп. 2', 'уч. 57') или пустая строка '', если номер дома не указан"
+        description="Номер дома, корпуса, квартиры или участка (например, 'д. 15', 'уч. 57', 'д. 8, кв. 64') или ''"
     )
     delivery_to_door: bool = Field(
-        description="По умолчанию True (доставка до адреса клиента). Ставить False только если клиент явно просит посчитать/везти 'до терминала ТК'"
-    )
-    delivery_income: float = Field(
-        description="Сумма за доставку, оплаченная/заложенная клиентом заранее в рублях (только число, 0 если не указано)"
+        description="По умолчанию True (доставка до адреса клиента или склада партнеров). Ставить False только если явно просят посчитать/везти 'до терминала ТК'"
     )
     delivery_expense: float = Field(
-        description="Фактический или расчетный расход компании на ТК в рублях (только число, 0 на этапе первичного разбора заказа)"
+        description="Всегда 0.0! Никогда не подставляй сюда номер дома, участка или количество дверей"
     )
-    address_clarification: str = Field(
-        description="Если адрес неоднозначный (населенный пункт есть в нескольких областях, например 'Ложка 25', или непонятно — город это или пригород без явного указания), напиши короткий вопрос для уточнения у менеджера. Если адрес однозначный или пригород указан явно — пустая строка ''"
+    logist_notes: str = Field(
+        description="Замечания логисту: предупреди, если город/поселок спорный (Ложка, Коминтерн), не указан город, или для ООО/ИП не хватает ИНН/телефона/контакта. Если всё ок — ''"
     )
 
-
-class OrderRequest(BaseModel):
+class ParseRequest(BaseModel):
     raw_text: str
     temperature: float = 0.1
 
-# 5. Эндпоинт для разбора входящего сообщения
-@app.post("/parse-order", response_model=OrderData)
-def parse_order(request: OrderRequest):
-    completion = client.beta.chat.completions.parse(
-        model=f"gpt://{YANDEX_FOLDER_ID}/yandexgpt/rc",
-        temperature=request.temperature,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "Ты — ассистент логиста по дверям. Извлеки данные заказа строго по схеме. "
-                    "Правила нормализации адреса: "
-                    "1. Исправляй опечатки, сам определяй регион по крупному городу и приводи сокращения к стандарту ('г.', 'ул.', 'д.', 'СНТ', 'с.', 'п.'). "
-                    "2. Если пригород, поселок или СНТ указаны явно (например, 'Саратов, п. Юбилейный, ул. Лесная') — принимай этот адрес без лишних вопросов (address_clarification = ''). "
-                    "3. Если указан мелкий населенный пункт без области (например, 'Ложка 25'), который существует в нескольких регионах РФ, или есть сомнения между улицей в самом городе и одноименной улицей в пригороде — НЕ угадывай наугад, а запиши вежливый уточняющий вопрос в поле address_clarification. "
-                    "4. НИКОГДА не записывай название компании в поля ФИО."
-                )
+# Детерминированная постобработка (чистим формат кодом Python)
+def postprocess_order(data: OrderData) -> OrderData:
+    # 1. Жестко обнуляем расход на ТК до запроса в API ТК
+    data.delivery_expense = 0.0
 
-            },
-            {
-                "role": "user",
-                "content": request.raw_text
-            }
-        ],
-        response_format=OrderData,
-    )
-    return completion.choices[0].message.parsed
+    # 2. Чистим телефон до формата 89XXXXXXXXX
+    digits = re.sub(r"\D", "", data.phone)
+    if len(digits) == 11 and digits.startswith("7"):
+        data.phone = "8" + digits[1:]
+    elif len(digits) == 10 and digits.startswith("9"):
+        data.phone = "8" + digits
+    elif len(digits) == 11 and digits.startswith("8"):
+        data.phone = digits
+
+    # 3. Убираем дубль правовой формы из company_name
+    data.company_name = re.sub(r"^(ООО|ИП|ОАО|ЗАО)\s+", "", data.company_name.strip(), flags=re.IGNORECASE)
+
+    # 4. Проверяем обязательные поля для оформления заказа и дописываем в logist_notes
+    if data.intent == "create_order":
+        missing = []
+        if data.legal_form in ("ООО", "ИП") and not data.inn:
+            missing.append("ИНН")
+        if not data.phone:
+            missing.append("телефон контактного лица")
+        if not data.last_name:
+            missing.append("ФИО получателя")
+        if missing:
+            warn = f"Для оформления в ТК не хватает: {', '.join(missing)}."
+            if warn not in data.logist_notes:
+                data.logist_notes = f"{data.logist_notes} {warn}".strip()
+
+    return data
+
+# 5. Эндпоинт для разбора сообщений
+@app.post("/parse-order", response_model=OrderData)
+def parse_order(request: ParseRequest):
+    try:
+        completion = client.beta.chat.completions.parse(
+            model=f"gpt://{YANDEX_FOLDER_ID}/yandexgpt/rc",
+            temperature=request.temperature,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Ты — AI-ассистент логиста дверной компании. Разбирай запросы менеджеров в строгий JSON.\n"
+                        "СТРОГИЕ ПРАВИЛА:\n"
+                        "1. intent выбирай ТОЛЬКО из: calculate, create_order, status, pause.\n"
+                        "2. Модели дверей ('Снегирь 45', 'Профессор', 'Супер Омега', 'квартирка') пиши ТОЛЬКО в door_model, никогда не путай их с company_name или street!\n"
+                        "3. Фраза 'до терминала' (терминала ТК) означает delivery_to_door = false. А 'до склада' (склад партнеров по конкретному адресу) — это доставка по адресу (delivery_to_door = true).\n"
+                        "4. В region пиши субъект РФ (область/республику, например для Воркуты — Республика Коми), а не город.\n"
+                        "5. Если в адресе указаны числа через дефис (например, '8-64' или '5-32'), это дом и квартира ('д. 8, кв. 64'), а не дата!\n"
+                        "6. Никогда не выдумывай цену в delivery_expense (всегда 0.0)."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": request.raw_text
+                }
+            ],
+            response_format=OrderData,
+        )
+        parsed = completion.choices[0].message.parsed
+        return postprocess_order(parsed)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
