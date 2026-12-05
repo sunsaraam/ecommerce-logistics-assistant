@@ -32,7 +32,6 @@ for i, query in enumerate(queries, start=1):
             print(f"[{i}/{len(queries)}] Успешно ({elapsed} сек)")
 
             formatted_result = json.dumps(result_json, ensure_ascii=False, indent=2)
-            print(f"[{i}/{len(queries)}] Успешно")
     except Exception as e:
         result_json = {"error": str(e)}
         formatted_result = f"Ошибка: {e}"
@@ -60,15 +59,16 @@ if parsed_results and isinstance(parsed_results[0], dict):
             row[f"Тест {i}"] = res.get(field_name, "")
         matrix_rows.append(row)
 
-with open(f"Testing JSON/Testing_JSON_iter2.csv", "w", encoding="utf-8-sig", newline="") as f:
+with open(f"Testing PROMT/Testing_PROMT_iter1.csv", "w", encoding="utf-8-sig", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=headers, delimiter=";")
     writer.writeheader()
     writer.writerows(matrix_rows)
 
 print("\nГотово! Создан фаил с результатами запроса в папке Testing JSON.")
 
-# Подсчитываем общее время на выполнение всех запросов
-times = [r["latency_sec"] for r in parsed_list if "latency_sec" in r]
+# Подсчитываем общее время и затраты на выполнение всех запросов
+times = [r["latency_sec"] for r in parsed_results if "latency_sec" in r]
+tokens = [r["tokens_used"] for r in parsed_results if "tokens_used" in r]
 if times:
-    print(f"Общее время: {round(sum(times), 2)} сек | Среднее на запрос: {round(sum(times)/len(times), 2)} сек")
+    print(f"Общее время: {round(sum(times), 2)} сек | Среднее: {round(sum(times)/len(times), 2)} сек | Всего токенов: {sum(tokens)}")
 

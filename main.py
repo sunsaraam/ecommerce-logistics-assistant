@@ -126,7 +126,11 @@ def parse_order(request: ParseRequest):
             messages=[
                 {
                     "role": "system",
-                    "content": (
+                    "content": "Нормализируй адрес и посчитай стоимость доставки до выбранного адреса"
+                    
+                    # Временно убираю основной промт, рука не поднимается удалить, вымученный опытом промт.
+                    """
+                    (
                         "Ты — AI-ассистент логиста дверной компании. Разбирай запросы менеджеров в строгий JSON.\n"
                         "СТРОГИЕ ПРАВИЛА:\n"
                         "1. intent выбирай ТОЛЬКО из: calculate, create_order, status, pause.\n"
@@ -136,6 +140,7 @@ def parse_order(request: ParseRequest):
                         "5. Если в адресе указаны числа через дефис (например, '8-64' или '5-32'), это дом и квартира ('д. 8, кв. 64'), а не дата!\n"
                         "6. Никогда не выдумывай цену в delivery_expense (всегда 0.0)."
                     )
+                    """
                 },
                 {
                     "role": "user",
@@ -146,6 +151,10 @@ def parse_order(request: ParseRequest):
         )
         parsed = completion.choices[0].message.parsed
         parsed.tokens_used = completion.usage.total_tokens if completion.usage else 0
-        return postprocess_order(parsed)
+
+        # Прячем питон обработку
+        # return postprocess_order(parsed)
+        return parsed
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
