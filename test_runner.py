@@ -1,9 +1,9 @@
 import json
 import csv
 import urllib.request
+import time
 
-
-API_URL = "http://127.0.0.1" + ":8000/parse-order"
+API_URL = "http://127.0.0.1:8000/parse-order"
 
 with open("test_dataset.json", "r", encoding="utf-8") as f:
     queries = json.load(f)
@@ -20,9 +20,17 @@ for i, query in enumerate(queries, start=1):
         data=payload,
         headers={"Content-Type": "application/json"}
     )
+    # Запускаем таймер для отслеживания времени обработки запроса
+    start_time = time.perf_counter()
     try:
         with urllib.request.urlopen(req) as response:
             result_json = json.loads(response.read().decode("utf-8"))
+
+            # Вписываем время в выдачу, что бы зафиксировать данные в таблице.
+            elapsed = round(time.perf_counter() - start_time, 2)
+            result_json["latency_sec"] = elapsed
+            print(f"[{i}/{len(queries)}] Успешно ({elapsed} сек)")
+
             formatted_result = json.dumps(result_json, ensure_ascii=False, indent=2)
             print(f"[{i}/{len(queries)}] Успешно")
     except Exception as e:
@@ -58,3 +66,9 @@ with open(f"Testing JSON/Testing_JSON_iter2.csv", "w", encoding="utf-8-sig", new
     writer.writerows(matrix_rows)
 
 print("\nГотово! Создан фаил с результатами запроса в папке Testing JSON.")
+
+# Подсчитываем общее время на выполнение всех запросов
+times = [r["latency_sec"] for r in parsed_list if "latency_sec" in r]
+if times:
+    print(f"Общее время: {round(sum(times), 2)} сек | Среднее на запрос: {round(sum(times)/len(times), 2)} сек")
+

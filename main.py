@@ -77,6 +77,7 @@ class OrderData(BaseModel):
     logist_notes: str = Field(
         description="Замечания логисту: предупреди, если город/поселок спорный (Ложка, Коминтерн), не указан город, или для ООО/ИП не хватает ИНН/телефона/контакта. Если всё ок — ''"
     )
+    tokens_used: int = 0
 
 class ParseRequest(BaseModel):
     raw_text: str
@@ -144,6 +145,7 @@ def parse_order(request: ParseRequest):
             response_format=OrderData,
         )
         parsed = completion.choices[0].message.parsed
+        parsed.tokens_used = completion.usage.total_tokens if completion.usage else 0
         return postprocess_order(parsed)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
