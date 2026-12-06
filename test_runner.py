@@ -27,9 +27,10 @@ for i, query in enumerate(queries, start=1):
             result_json = json.loads(response.read().decode("utf-8"))
 
             # Вписываем время в выдачу, что бы зафиксировать данные в таблице.
-            elapsed = round(time.perf_counter() - start_time, 2)
-            result_json["latency_sec"] = elapsed
-            print(f"[{i}/{len(queries)}] Успешно ({elapsed} сек)")
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000)
+            result_json["latency_ms"] = elapsed_ms
+
+            print(f"[{i}/{len(queries)}] Успешно ({elapsed_ms} мс)")
 
             formatted_result = json.dumps(result_json, ensure_ascii=False, indent=2)
     except Exception as e:
@@ -59,7 +60,7 @@ if parsed_results and isinstance(parsed_results[0], dict):
             row[f"Тест {i}"] = res.get(field_name, "")
         matrix_rows.append(row)
 
-with open(f"Testing PROMT/Testing_PROMT_iter1.csv", "w", encoding="utf-8-sig", newline="") as f:
+with open(f"Testing PROMT/Testing_PROMT_iter0.csv", "w", encoding="utf-8-sig", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=headers, delimiter=";")
     writer.writeheader()
     writer.writerows(matrix_rows)
@@ -67,8 +68,8 @@ with open(f"Testing PROMT/Testing_PROMT_iter1.csv", "w", encoding="utf-8-sig", n
 print("\nГотово! Создан фаил с результатами запроса в папке Testing JSON.")
 
 # Подсчитываем общее время и затраты на выполнение всех запросов
-times = [r["latency_sec"] for r in parsed_results if "latency_sec" in r]
+times = [r["latency_ms"] for r in parsed_results if "latency_ms" in r]
 tokens = [r["tokens_used"] for r in parsed_results if "tokens_used" in r]
 if times:
-    print(f"Общее время: {round(sum(times), 2)} сек | Среднее: {round(sum(times)/len(times), 2)} сек | Всего токенов: {sum(tokens)}")
+     print(f"Общее время: {sum(times)} мс ({round(sum(times)/1000, 2)} сек) | Среднее: {round(sum(times)/len(times))} мс | Всего токенов: {sum(tokens)}")
 
