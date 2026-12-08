@@ -60,14 +60,14 @@ if parsed_results and isinstance(parsed_results[0], dict):
             row[f"Тест {i}"] = res.get(field_name, "")
         matrix_rows.append(row)
 
-output_file = "Testing PROMT/Testing_PROMT_iter4.tsv"
+output_file = "Testing PROMT/Testing_PROMT_iter5.tsv"
 with open(output_file, "w", encoding="utf-16", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=headers, delimiter="\t")
     writer.writeheader()
     writer.writerows(matrix_rows)
 
 
-print("\nГотово! Создан фаил с результатами запроса в папке Testing JSON.")
+print("\nГотово! Создан фаил с результатами запроса в папке Testing PROMT.")
 
 # Подсчитываем общее время и затраты на выполнение всех запросов
 times = [r["latency_ms"] for r in parsed_results if "latency_ms" in r]

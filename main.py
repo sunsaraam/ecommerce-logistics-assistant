@@ -1,15 +1,23 @@
 import os
 import re
+import json
 from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from openai import OpenAI
 
+
 # 1. Загружаем ключи из .env
 load_dotenv()
 YANDEX_API_KEY = os.getenv("YANDEX_API_KEY")
 YANDEX_FOLDER_ID = os.getenv("YANDEX_FOLDER_ID")
+OUR_COMPANY = os.getenv("OUR_COMPANY", "ООО Тестовая Компания")
+OUR_INN = os.getenv("OUR_INN", "6400000000")
+OUR_CITY = os.getenv("OUR_CITY", "г. Саратов")
+OUR_ADDRESS = os.getenv("OUR_ADDRESS", "г. Саратов, ул. Промышленная, д. 1")
+OUR_CONTACT = os.getenv("OUR_CONTACT", "Лысенко Светлана")
+OUR_PHONE = os.getenv("OUR_PHONE", "89001112233")
 
 # 2. Создаем приложение FastAPI
 app = FastAPI(title="AI-ассистент логиста")
@@ -112,8 +120,23 @@ def parse_order(request: ParseRequest):
 
                 },
                 {
-                    "role": "user",
-                    "content": request.raw_text
+                     "role": "user",
+                    "content": "Входные данные (JSON):\n" + json.dumps({
+                        "our_company (наша компания — владелец бота; использовать как отправителя по умолчанию, если в сообщении не указан другой отправитель)": {
+                            "name": OUR_COMPANY,
+                            "inn": OUR_INN,
+                            "city": OUR_CITY,
+                            "address": OUR_ADDRESS,
+                            "contact_person": OUR_CONTACT,
+                            "phone": OUR_PHONE
+                        },
+                        "logistics_defaults (использовать по умолчанию, если в сообщении не указано иное)": {
+                            "default_carrier": "Байкал Сервис",
+                            "pickup_from_address": False,
+                            "default_origin_terminal": "Ленинский"
+                        },
+                        "message": request.raw_text
+                    }, ensure_ascii=False, indent=2)
                 }
             ],
             response_format=OrderData,
