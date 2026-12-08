@@ -60,7 +60,7 @@ if parsed_results and isinstance(parsed_results[0], dict):
             row[f"Тест {i}"] = res.get(field_name, "")
         matrix_rows.append(row)
 
-output_file = "Testing PROMT/Testing_PROMT_iter5.tsv"
+output_file = "Testing PROMT/Testing_PROMT_iter8.tsv"
 with open(output_file, "w", encoding="utf-16", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=headers, delimiter="\t")
     writer.writeheader()
