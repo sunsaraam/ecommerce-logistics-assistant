@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from openai import OpenAI
 from schemas import OrderData
 from prompts import SYSTEM_PROMPT
+from datetime import datetime
 
 # Загружаем ключи из .env
 load_dotenv()
@@ -75,6 +76,15 @@ def parse_order(request: ParseRequest):
 
         # Прячем питон обработку
         # return postprocess_order(parsed)
+        
+        audit_entry = {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "input_text": request.raw_text,
+            "result": parsed.model_dump()
+        }
+        with open("audit_log.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(audit_entry, ensure_ascii=False) + "\n")
+
         return parsed
 
     except Exception as e:
