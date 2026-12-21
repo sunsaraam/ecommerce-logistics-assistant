@@ -1,6 +1,7 @@
 import os
 import re
 import json
+from retriever import retrieve_context
 from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -14,6 +15,8 @@ from datetime import datetime
 load_dotenv()
 YANDEX_API_KEY = os.getenv("YANDEX_API_KEY")
 YANDEX_FOLDER_ID = os.getenv("YANDEX_FOLDER_ID")
+
+
 OUR_COMPANY = os.getenv("OUR_COMPANY", "ООО Тестовая Компания")
 OUR_INN = os.getenv("OUR_INN", "6400000000")
 OUR_CITY = os.getenv("OUR_CITY", "г. Саратов")
@@ -30,6 +33,8 @@ client = OpenAI(
     api_key=YANDEX_API_KEY,
     default_headers={"OpenAI-Project": YANDEX_FOLDER_ID}
 )
+models = client.models.list()
+print(models.data)
 
 class ParseRequest(BaseModel):
     raw_text: str
@@ -40,6 +45,9 @@ class ParseRequest(BaseModel):
 @app.post("/parse-order", response_model=OrderData)
 def parse_order(request: ParseRequest):
     try:
+        retrieved_docs = retrieve_context(request.raw_text, top_k=3)
+        rag_block = "\n".join([f"- [{d['id']}] {d['text']}" for d in retrieved_docs]) or "Подходящих записей в каталоге нет."
+
         completion = client.beta.chat.completions.parse(
             model=f"gpt://{YANDEX_FOLDER_ID}/yandexgpt/rc",
             temperature=request.temperature,
@@ -50,9 +58,10 @@ def parse_order(request: ParseRequest):
 
                 },
                 {
-                     "role": "user",
-                    "content": "Входные данные (JSON):\n" + json.dumps({
-                        "our_company (наша компания — владелец бота; использовать как отправителя по умолчанию, если в сообщении не указан другой отправитель)": {
+                    "role": "user",
+                    "content": f"<retrieved_context>\n{rag_block}\n</retrieved_context>\n\nВходные данные (JSON):\n" + json.dumps({
+
+                           "our_company (наша компания — владелец бота; использовать как отправителя по умолчанию, если в сообщении не указан другой отправитель)": {
                             "name": OUR_COMPANY,
                             "inn": OUR_INN,
                             "city": OUR_CITY,
