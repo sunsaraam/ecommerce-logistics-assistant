@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from multipledispatch import dispatch
 from transliterate import translit
 from rapidfuzz import fuzz
 from rank_bm25 import BM25Okapi
@@ -8,117 +9,159 @@ from rank_bm25 import BM25Okapi
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
-KB_FILES = [
+STOCK_FILES = [
     os.path.join(DATA_DIR, "doors_stock_termo.json"),
-    os.path.join(DATA_DIR, "doors_custom_termo.json"),
     os.path.join(DATA_DIR, "doors_stock_apartment.json"),
+]
+CUSTOM_FILES = [
+    os.path.join(DATA_DIR, "doors_custom_termo.json"),
     os.path.join(DATA_DIR, "doors_custom_apartment.json"),
 ]
 
-STANDARD_WIDTHS = {"860", "960", "1000"}
-STANDARD_HEIGHTS = {"2050", "2100"}
+STANDARD_WIDTHS = {860, 960, 1000}
+STANDARD_HEIGHTS = {2050, 2100}
+HEIGHT_THRESHOLD_MM = 1700
 
 
 def normalize(text: str) -> str:
-    """Единая фонетическая нормализация: кириллица -> латиница, 'кс' -> 'x', убираем дубли букв."""
+    """Переводит русский текст в единую латиницу (90 пп -> 90 p, некст -> next)."""
     s = text.lower().replace("х", "x")
     s = translit(s, "ru", reversed=True)
-    # Выравниваем типичные расхождения транслита и английского написания
     s = s.replace("ks", "x").replace("ts", "c").replace("w", "v").replace("'", "")
-    # Схлопываем двойные согласные (pp -> p, ss -> s, rr -> r), чтобы опечатки не мешали
     s = re.sub(r"([a-z])\1+", r"\1", s)
-    # Оставляем только буквы, цифры и пробелы
     s = re.sub(r"[^a-z0-9\s]", " ", s)
     return " ".join(s.split())
 
 
-def load_catalog() -> list[dict]:
-    items = []
-    for fname in KB_FILES:
-        if os.path.exists(fname):
-            with open(fname, "r", encoding="utf-8") as f:
-                for row in json.load(f):
-                    search_blob = f"{row['model']} {row['box_h']} {row['box_w']} {row['slang']} {row['type']}"
-                    items.append({
-                        **row,
-                        "source": os.path.basename(fname),
-                        "norm_blob": normalize(search_blob),
-                    })
-    return items
+class DoorRetriever:
+    def __init__(self):
+        # Загружаем справочники в оперативную память один раз при старте
+        self.stock_catalog = self._load_files(STOCK_FILES)
+        self.custom_catalog = self._load_files(CUSTOM_FILES)
 
+    def _load_files(self, files: list[str]) -> list[dict]:
+        items = []
+        for path in files:
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    for row in json.load(f):
+                        blob = f"{row['model']} {row['slang']}"
+                        row["norm_name"] = normalize(blob)
+                        items.append(row)
+        return items
 
-def has_nonstandard_size(query: str) -> bool:
-    nums = set(re.findall(r"\b\d{3,4}\b", query))
-    return any(n not in STANDARD_WIDTHS and n not in STANDARD_HEIGHTS for n in nums)
+    # 1. Ничего не передали (только город) -> твой стандартный дефолт
+    @dispatch()
+    def retrieve(self) -> list[dict]:
+        return [{
+            "score": 100.0,
+            "model": "Стандартное место (по умолчанию)",
+            "size": "не указан",
+            "pkg": "220x120x20 см",
+            "weight_kg": 95,
+            "type": "дефолт логиста",
+        }]
 
+    # 2. Передали только название (строку)
+    @dispatch(str)
+    def retrieve(self, model: str) -> list[dict]:
+        return self._search(model=model)
 
-def check_size_penalty(query: str, box_h: int, box_w: int) -> float:
-    if has_nonstandard_size(query):
-        return 1.0
+    # 3. Передали одно число (высота >= 1700 или ширина < 1700)
+    @dispatch(int)
+    def retrieve(self, dim: int) -> list[dict]:
+        if dim >= HEIGHT_THRESHOLD_MM:
+            return self._search(height=dim)
+        return self._search(width=dim)
 
-    nums = set(re.findall(r"\b\d{3,4}\b", query))
-    widths = nums & STANDARD_WIDTHS
-    heights = nums & STANDARD_HEIGHTS
+    # 4. Передали название и одно число
+    @dispatch(str, int)
+    def retrieve(self, model: str, dim: int) -> list[dict]:
+        if dim >= HEIGHT_THRESHOLD_MM:
+            return self._search(model=model, height=dim)
+        return self._search(model=model, width=dim)
 
-    penalty = 1.0
-    if widths and str(box_w) not in widths:
-        penalty *= 0.45
-    if heights and str(box_h) not in heights:
-        penalty *= 0.65
-    return penalty
+    # 5. Передали высоту и ширину (два числа)
+    @dispatch(int, int)
+    def retrieve(self, height: int, width: int) -> list[dict]:
+        return self._search(height=height, width=width)
 
+    # 6. Передали название, высоту и ширину (полный набор)
+    @dispatch(str, int, int)
+    def retrieve(self, model: str, height: int, width: int) -> list[dict]:
+        return self._search(model=model, height=height, width=width)
 
-def search_top5(query: str, top_k: int = 5) -> list[dict]:
-    catalog = load_catalog()
-    q_norm = normalize(query)
-    nonstandard = has_nonstandard_size(query)
-    is_custom_query = nonstandard or any(
-        w in q_norm.split() for w in ["zakaz", "zakaznoj", "pro", "ral", "z", "hogo", "next", "dvustvorchataja"]
-    )
+    def _search(
+        self,
+        model: str | None = None,
+        height: int | None = None,
+        width: int | None = None,
+        top_k: int = 3,
+    ) -> list[dict]:
+        is_custom = (width is not None and width not in STANDARD_WIDTHS) or (
+            height is not None and height not in STANDARD_HEIGHTS
+        )
 
-    tokenized_corpus = [doc["norm_blob"].split() for doc in catalog]
-    bm25 = BM25Okapi(tokenized_corpus)
-    bm25_scores = bm25.get_scores(q_norm.split())
-    max_bm25 = max(bm25_scores) if max(bm25_scores) > 0 else 1.0
+        # Нестандарт -> только 2 заказных файла, стандарт -> все 4 файла
+        catalog = list(self.custom_catalog if is_custom else self.stock_catalog + self.custom_catalog)
 
-    results = []
-    for idx, doc in enumerate(catalog):
-        bm25_norm = bm25_scores[idx] / max_bm25
-        # token_set_ratio проверяет наличие ВСЕХ слов запроса в карточке независимо от её длины
-        fuzzy_val = fuzz.token_set_ratio(q_norm, doc["norm_blob"]) / 100.0
-        doc_type = doc["type"].lower()
+        # Приоритет размера для стандартных дверей
+        if not is_custom:
+            if width is not None:
+                catalog = [d for d in catalog if d["box_w"] == width]
+            if height is not None:
+                catalog = [d for d in catalog if d["box_h"] == height]
 
-        if is_custom_query:
-            type_bonus = 0.12 if ("заказн" in doc_type or "правило" in doc_type) else 0.0
-        else:
-            type_bonus = 0.06 if "складская" in doc_type else 0.0
+        q_norm = normalize(model) if model else ""
+        if "dobor" not in q_norm and "nalichnik" not in q_norm:
+            catalog = [d for d in catalog if "комплектующ" not in d["type"].lower()]
 
-        size_factor = check_size_penalty(query, doc["box_h"], doc["box_w"])
-        total_score = round((0.45 * bm25_norm + 0.55 * fuzzy_val + type_bonus) * size_factor * 100, 1)
+        if not catalog:
+            return []
 
-        results.append({
-            "score": min(total_score, 100.0),
-            "id": doc["id"],
-            "model": doc["model"],
-            "size": f"{doc['box_h']}x{doc['box_w']}",
-            "pkg": f"{doc['pkg_h']}x{doc['pkg_w']}x{doc['pkg_d']} см",
-            "weight_kg": doc["weight_kg"],
-            "type": doc["type"],
-            "slang": doc["slang"],
-        })
+        if not q_norm:
+            return [
+                {
+                    "score": 80.0,
+                    "model": d["model"],
+                    "size": f"{d['box_h']}x{d['box_w']}",
+                    "pkg": f"{d['pkg_h']}x{d['pkg_w']}x{d['pkg_d']} см",
+                    "weight_kg": d["weight_kg"],
+                    "type": d["type"],
+                }
+                for d in catalog[:top_k]
+            ]
 
-    results.sort(key=lambda x: x["score"], reverse=True)
-    return results[:top_k]
+        corpus = [d["norm_name"].split() for d in catalog]
+        bm25 = BM25Okapi(corpus)
+        bm25_scores = bm25.get_scores(q_norm.split())
+        max_bm25 = max(bm25_scores) if max(bm25_scores) > 0 else 1.0
+
+        results = []
+        for i, d in enumerate(catalog):
+            bm25_part = max(bm25_scores[i], 0.0) / max_bm25
+            fuzzy_part = fuzz.token_sort_ratio(q_norm, d["norm_name"]) / 100.0
+            bonus = 0.05 if (not is_custom and "складская" in d["type"].lower()) else 0.0
+
+            score = round((0.45 * bm25_part + 0.55 * fuzzy_part + bonus) * 100, 1)
+            results.append({
+                "score": min(score, 100.0),
+                "model": d["model"],
+                "size": f"{d['box_h']}x{d['box_w']}",
+                "pkg": f"{d['pkg_h']}x{d['pkg_w']}x{d['pkg_d']} см",
+                "weight_kg": d["weight_kg"],
+                "type": d["type"],
+            })
+
+        results.sort(key=lambda x: x["score"], reverse=True)
+        return [r for r in results[:top_k] if r["score"] >= 20.0]
 
 
 if __name__ == "__main__":
-    test_queries = [
-        "прем 1 960 в Самару",
-        "90 пп панорама 860",
-        "хого некст",
-        "везем термик стекло 2400 в тулу",
-    ]
-    for q in test_queries:
-        print(f"\n=== Запрос: {q} ===")
-        for r in search_top5(q):
-            print(f"[{r['score']}%] {r['model']} ({r['size']}) — {r['weight_kg']} кг")
+    retriever = DoorRetriever()
+    print("1. Пусто (только адрес):", retriever.retrieve())
+    print("2. Только модель:", retriever.retrieve("прем 1"))
+    print("3. Только ширина 960:", retriever.retrieve(960))
+    print("4. Модель + нестандарт 2400:", retriever.retrieve("термик стекло", 2400))
+    print("5. Сырой артикул 1С + размеры:", retriever.retrieve("90PP-2025-Панорама-ЧШагрВерБьянкЗерк", 2050, 860))
+
