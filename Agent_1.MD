@@ -1,3 +1,0 @@
-В модуле agent/ реализованы 5 инструментов на Pydantic с интеграцией гибридного RAG-ретривера (DoorRetriever), валидацией реквизитов и механизмом подтверждения человеком (Human-in-the-Loop) для создания заявки (create_delivery_order). Агент на базе YandexGPT Pro 5.1 (Function Calling) протестирован на 4 сценариях (пауза, статус, расчёт с проверкой ЗАТО и заявка с HITL) — ветка с кодом:
-
-https://github.com/sunsaraam/ecommerce-logistics-assistant/pull/3

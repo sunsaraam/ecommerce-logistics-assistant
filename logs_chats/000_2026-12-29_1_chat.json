@@ -1,0 +1,176 @@
+{
+  "operator_id": "000",
+  "date": "2026-12-29",
+  "session_num": 1,
+  "updated_at": "2026-12-29 10:08:00",
+  "messages": [
+    {
+      "role": "user",
+      "content": "ghbdtnю посчитай отправку на попова 8"
+    },
+    {
+      "content": "Секунду, уточню параметры.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "какие параметры ты уточняешь? у кого?"
+    },
+    {
+      "content": "Мне нужно уточнить модель и размеры двери, а также проверить ограничения по маршруту для расчёта доставки. Пожалуйста, сообщите модель и размеры двери, а также город и регион назначения.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "размер 2,2 х 1,15 х 0,20,"
+    },
+    {
+      "content": "Пожалуйста, также сообщите модель двери и город с регионом назначения для расчёта доставки.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "вес 80 кг.,"
+    },
+    {
+      "content": "Пожалуйста, сообщите модель двери и город с регионом назначения для расчёта доставки.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "стоимость 33990"
+    },
+    {
+      "content": "Пожалуйста, сообщите модель двери и город с регионом назначения для расчёта доставки.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "Жесткая обрешетка,"
+    },
+    {
+      "content": "Пожалуйста, сообщите модель двери и город с регионом назначения для расчёта доставки.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "Саратов, привезем на терминал"
+    },
+    {
+      "content": "",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "000_9cc0a9a7-944f-4f53-8de3-ccb3f0fd5c48",
+          "function": {
+            "arguments": "{\"card_id\":\"000001\",\"city\":\"Саратов\",\"delivery_to_door\":false,\"door_height_mm\":2200,\"door_model\":\"Стандартное место\",\"door_width_mm\":1150,\"hard_crating\":true,\"height_cm\":20,\"length_cm\":220,\"weight_kg\":80,\"width_cm\":115}",
+            "name": "calculate_delivery"
+          },
+          "type": "function",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "000_9cc0a9a7-944f-4f53-8de3-ccb3f0fd5c48",
+      "content": "{\"card_id\": \"100003\", \"carrier\": \"Байкал Сервис\", \"estimated_cost_rub\": 4700, \"hard_crating_included\": true, \"crating_cost_rub\": 1500, \"transit_days\": \"3–5 рабочих дней\"}"
+    },
+    {
+      "content": "Предварительный расчёт стоимости доставки в Саратов на терминал ТК «Байкал Сервис»:\n- Общая стоимость: 4700 рублей (включая стоимость жёсткой обрешётки — 1500 рублей).\n- Срок доставки: 3–5 рабочих дней.\n\nПожалуйста, подтвердите, хотите ли вы оформить заявку на перевозку с этими условиями?",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "Московская область, муниципальный округ Чехов, СНТ Ветеран-2, 136нет."
+    },
+    {
+      "content": "",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "000_42715218-3acb-43db-8b4b-043bd58d5815",
+          "function": {
+            "arguments": "{\"city\":\"Чехов\",\"delivery_to_door\":true,\"region\":\"Московская область\"}",
+            "name": "check_route_restrictions"
+          },
+          "type": "function",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "000_42715218-3acb-43db-8b4b-043bd58d5815",
+      "content": "{\"city\": \"Чехов\", \"source\": \"web_search_fallback\", \"warning\": \"Веб-поиск недоступен (ValueError). Оцени статус города (ЗАТО Саров/Заречный/Северск, удалённость Усть-Нера/Воркута) по географическим знаниям.\"}"
+    },
+    {
+      "content": "",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "000_91631db3-0370-4014-95cb-b96a66327c91",
+          "function": {
+            "arguments": "{\"card_id\":\"000002\",\"city\":\"Чехов\",\"delivery_to_door\":true,\"door_height_mm\":2200,\"door_model\":\"Стандартное место\",\"door_width_mm\":1150,\"hard_crating\":true,\"height_cm\":20,\"length_cm\":220,\"weight_kg\":80,\"width_cm\":115}",
+            "name": "calculate_delivery"
+          },
+          "type": "function",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "000_91631db3-0370-4014-95cb-b96a66327c91",
+      "content": "{\"card_id\": \"100004\", \"carrier\": \"Байкал Сервис\", \"estimated_cost_rub\": 5900, \"hard_crating_included\": true, \"crating_cost_rub\": 1500, \"transit_days\": \"3–5 рабочих дней\"}"
+    },
+    {
+      "content": "Предварительный расчёт стоимости доставки в Чехов (Московская область), СНТ Ветеран-2, 136:\n- Общая стоимость: 5900 рублей (включая стоимость жёсткой обрешётки — 1500 рублей).\n- Срок доставки: 3–5 рабочих дней.\n\nПожалуйста, подтвердите, хотите ли вы оформить заявку на перевозку с этими условиями?",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "нет"
+    },
+    {
+      "content": "Хорошо, если у вас будут другие вопросы или понадобится помощь с расчётом доставки, пожалуйста, обращайтесь.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "доставить по адресу попова 8 ,  2,2 х 1,15 х 0,20, вес 80 кг."
+    },
+    {
+      "content": "Пожалуйста, сообщите город и регион назначения для расчёта доставки.",
+      "role": "assistant"
+    },
+    {
+      "role": "user",
+      "content": "попова 8 саратов"
+    },
+    {
+      "content": "",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "000_1fde0f22-0137-449d-9b5f-66353b3d6962",
+          "function": {
+            "arguments": "{\"card_id\":\"000005\",\"city\":\"Саратов\",\"delivery_to_door\":true,\"door_height_mm\":2200,\"door_model\":\"Стандартное место\",\"door_width_mm\":1150,\"hard_crating\":true,\"height_cm\":20,\"length_cm\":220,\"weight_kg\":80,\"width_cm\":115}",
+            "name": "calculate_delivery"
+          },
+          "type": "function",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "000_1fde0f22-0137-449d-9b5f-66353b3d6962",
+      "content": "{\"card_id\": \"100005\", \"carrier\": \"Байкал Сервис\", \"estimated_cost_rub\": 5900, \"hard_crating_included\": true, \"crating_cost_rub\": 1500, \"transit_days\": \"3–5 рабочих дней\"}"
+    },
+    {
+      "content": "Предварительный расчёт стоимости доставки в Саратов, улица Попова, 8:\n- Общая стоимость: 5900 рублей (включая стоимость жёсткой обрешётки — 1500 рублей).\n- Срок доставки: 3–5 рабочих дней.\n\nПожалуйста, подтвердите, хотите ли вы оформить заявку на перевозку с этими условиями?",
+      "role": "assistant"
+    }
+  ]
+}
