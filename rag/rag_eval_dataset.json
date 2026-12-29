@@ -1,0 +1,17 @@
+[
+  {"query_id": "q01", "query": "проф 1 960 в Самару", "qrels": {"stock_termo_prof1_960": 1.0, "stock_termo_prof1_860": 0.5}},
+  {"query_id": "q02", "query": "термо профессор 1 ширина 860 до двери", "qrels": {"stock_termo_prof1_860": 1.0, "stock_termo_prof1_960": 0.5}},
+  {"query_id": "q03", "query": "проф 2 1000 в Воркуту", "qrels": {"stock_termo_prof2_1000": 1.0, "stock_termo_prof2_960": 0.5}},
+  {"query_id": "q04", "query": "профессор 3 960 лев", "qrels": {"stock_termo_prof3_960": 1.0, "stock_termo_prof3_860": 0.5}},
+  {"query_id": "q05", "query": "термо дверь mirror 860", "qrels": {"stock_termo_mirror_860": 1.0, "stock_termo_mirror_960": 0.5}},
+  {"query_id": "q06", "query": "дверь brown 960 в Казань", "qrels": {"stock_termo_brown_960": 1.0, "stock_termo_brown_860": 0.5}},
+  {"query_id": "q07", "query": "термо steel 860", "qrels": {"stock_termo_steel_860": 1.0, "stock_termo_steel_960": 0.5}},
+  {"query_id": "q08", "query": "100 mp modern 960", "qrels": {"stock_apt_100mp_modern_960": 1.0, "stock_apt_100mp_modern_860": 0.5}},
+  {"query_id": "q09", "query": "квартирная 100 mp mirror 860", "qrels": {"stock_apt_100mp_mirror_860": 1.0, "stock_apt_100mp_mirror_960": 0.5}},
+  {"query_id": "q10", "query": "90 mp 960 в Воронеж", "qrels": {"stock_apt_90mp_960": 1.0, "stock_apt_90mp_860": 0.5}},
+  {"query_id": "q11", "query": "90 pp 860", "qrels": {"stock_apt_90pp_860": 1.0, "stock_apt_90pp_960": 0.5}},
+  {"query_id": "q12", "query": "везём квартирку 2 штуки", "qrels": {"stock_apt_kvartirka_default": 1.0}},
+  {"query_id": "q13", "query": "заказная высокая квартирная дверь 2400 на 1000", "qrels": {"custom_apt_2400x1000": 1.0, "custom_apt_rule_calc": 0.5}},
+  {"query_id": "q14", "query": "нестандартная термо дверь ширина 1050 высота 2200", "qrels": {"custom_termo_rule_calc": 1.0}},
+  {"query_id": "q15", "query": "двустворчатая термо дверь 1300 на 2100", "qrels": {"custom_termo_double": 1.0, "custom_termo_rule_calc": 0.5}}
+]
